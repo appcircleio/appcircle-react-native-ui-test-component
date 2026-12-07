@@ -1,6 +1,20 @@
 require 'open3'
-require 'os'
-require 'colored'
+
+# Optional dependencies: 'os' is only used by runTests to detect macOS and
+# 'colored' only for the coloured success message. They are not always
+# installed in a bare Ruby environment (for example when the unit tests
+# require this file), so a missing gem must not break the load.
+begin
+  require 'os'
+rescue LoadError
+  # 'os' is unavailable - OS is not defined.
+end
+
+begin
+  require 'colored'
+rescue LoadError
+  # 'colored' is unavailable - String#green is simply not defined.
+end
 
 def get_env_variable(key)
   return (ENV[key] == nil || ENV[key] == "") ? nil : ENV[key]
@@ -12,12 +26,6 @@ def env_has_key(key)
   
 	abort("Input #{key} is missing.")
 end
-
-$output_path = env_has_key("AC_OUTPUT_DIR")
-$repo_path = env_has_key("AC_REPOSITORY_DIR")
-$detox_configuration = env_has_key("AC_RN_DETOX_CONFIGURATION")
-$detox_params = get_env_variable("AC_RN_DETOX_TEST_ARGS")
-
 
 $exit_status_code = 0
 def run_command(command, skip_abort)
@@ -68,12 +76,24 @@ def runTests
       run_command("cp -rp #{attachment_dir} #{$output_path}/test_attachments", false)
     end     
     
-    File.open(ENV['AC_ENV_FILE_PATH'], 'a') do |f|
+    env_file_path = get_env_variable('AC_ENV_FILE_PATH')
+    raise "AC_ENV_FILE_PATH is not set; cannot export AC_TEST_RESULT_PATH." if env_file_path.nil?
+
+    File.open(env_file_path, 'a') do |f|
        f.puts "AC_TEST_RESULT_PATH=#{$output_path}"
     end
 
     puts 'Tests completed successfully.'.green
 end
 
+if __FILE__ == $PROGRAM_NAME
+
+$output_path = env_has_key("AC_OUTPUT_DIR")
+$repo_path = env_has_key("AC_REPOSITORY_DIR")
+$detox_configuration = env_has_key("AC_RN_DETOX_CONFIGURATION")
+$detox_params = get_env_variable("AC_RN_DETOX_TEST_ARGS")
+
 runTests()
 exit $exit_status_code
+
+end # if __FILE__ == $PROGRAM_NAME
